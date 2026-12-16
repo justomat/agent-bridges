@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=77,<83"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "config-bridge"
+version = "0.1.0"
+description = "Sync portable permissions and settings across Pi, Claude Code, Codex, and Antigravity."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = [
+    "ruamel.yaml==0.18.16",
+    "tomlkit>=0.13,<1",
+]
+
+[project.urls]
+Repository = "https://github.com/justomat/agent-bridges"
+
+[project.scripts]
+config-bridge = "config_bridge:main"
+
+[tool.setuptools]
+py-modules = ["config_bridge"]
