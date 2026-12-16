@@ -1,6 +1,6 @@
 # Config Bridge
 
-Maintain one portable YAML file for default permissions, command rules, and non-secret host preferences. Config Bridge merges only the managed keys into Pi, Claude Code, Codex, and Google Antigravity configs without overwriting unrelated local settings, comments, or credentials.
+Maintain one portable YAML file for default permissions, command rules, reasoning effort, extra directories, MCP servers, shared instructions, and non-secret host preferences. Config Bridge merges only managed keys into Pi, Claude Code, Codex, and Google Antigravity configs without overwriting unrelated local settings, comments, or credentials.
 
 ## Usage
 
@@ -16,8 +16,14 @@ Use `--target pi`, `--target claude`, `--target codex`, or `--target agy` to sel
 ## Config format
 
 ```yaml
+effort: high # low | medium | high | xhigh
+instructions: ./AGENTS.md
+
 permissions:
   mode: accept-edits # ask | accept-edits | plan | bypass
+  additional_directories:
+    - /tmp
+    - ~/src
   commands:
     allow:
       - "git status"
@@ -29,20 +35,31 @@ permissions:
       - "rm -rf /"
       - "git push --force"
 
+mcp_servers:
+  docs:
+    url: https://mcp.example.com/sse
+    headers:
+      X-Mode: read
+  local-tools:
+    command: npx
+    args: ["-y", "@example/mcp-tools"]
+    env:
+      LOG_LEVEL: info
+
 hosts:
   claude:
-    effortLevel: xhigh
     autoCompactEnabled: true
   codex:
-    model_reasoning_effort: medium
+    model: gpt-5
   pi:
     quietStartup: true
-    defaultThinkingLevel: medium
   agy:
     colorScheme: dark
 ```
 
-## Permission mapping
+## Mappings
+
+### Permission mode (`permissions.mode`)
 
 | Portable mode | Claude Code (`permissions.defaultMode`) | Codex (`approval_policy` / `sandbox_mode`) | Antigravity (`agentMode`) | Pi |
 | --- | --- | --- | --- | --- |
@@ -53,18 +70,22 @@ hosts:
 
 `permissions.mode: bypass` disables approval prompts, so Config Bridge skips it unless you explicitly pass `--allow-bypass`.
 
-Command prefix rules under `permissions.commands.{allow, ask, deny}` map to:
+### Other portable keys
 
-- **Claude Code**: `Bash(<cmd>:*)` entries in `permissions.{allow, ask, deny}` (non-`Bash` rules are preserved).
-- **Codex**: a managed Starlark rules file in `$XDG_DATA_HOME/config-bridge/codex/config-bridge.rules`, symlinked to `~/.codex/rules/config-bridge.rules`.
-- **Antigravity & Pi**: skipped (no portable command-rule config).
+| Config key | Claude Code | Codex | Antigravity | Pi |
+| --- | --- | --- | --- | --- |
+| `effort` | `effortLevel` | `model_reasoning_effort` | skipped (`--effort`) | `defaultThinkingLevel` |
+| `permissions.commands` | `permissions.{allow,ask,deny}` (`Bash(<cmd>:*)`) | `~/.codex/rules/config-bridge.rules` symlink | skipped | skipped |
+| `permissions.additional_directories` | `permissions.additionalDirectories` | `sandbox_workspace_write.writable_roots` | skipped (`--add-dir`) | skipped |
+| `mcp_servers` | `~/.claude.json` (`mcpServers`) | `~/.codex/config.toml` (`[mcp_servers.*]`) | `~/.gemini/config/mcp_config.json` (`mcpServers`) | skipped |
+| `instructions` | `~/.claude/CLAUDE.md` symlink | `~/.codex/AGENTS.md` symlink | `~/.gemini/config/AGENTS.md` symlink | `~/.pi/agent/AGENTS.md` symlink |
 
 ## Safety
 
-- Rejects sensitive keys (`token`, `secret`, `password`, `api_key`, etc.) and credential-like values before writing anything.
+- Rejects sensitive keys (`token`, `secret`, `password`, `api_key`, etc.) and credential-like values (including tokens in MCP headers/args/URLs) before writing anything.
 - Preserves unrelated keys in JSON files and comments/tables in `~/.codex/config.toml`.
-- Refuses to write through symlinked config files or overwrite unmanaged Codex `.rules` files.
-- Respects `PI_CODING_AGENT_DIR`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `AGY_CONFIG_DIR`, and `XDG_DATA_HOME`.
+- Refuses to write through symlinked config files or overwrite unmanaged instruction files or Codex `.rules` files.
+- Respects `PI_CODING_AGENT_DIR`, `CLAUDE_CONFIG_DIR`, `CLAUDE_USER_CONFIG`, `CODEX_HOME`, `AGY_CONFIG_DIR`, `AGY_GLOBAL_DIR`, and `XDG_DATA_HOME`.
 
 ## Tests
 
